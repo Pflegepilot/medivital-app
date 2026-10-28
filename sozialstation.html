@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MediVital · Klientenaufnahme v26.10.3 (offline)</title>
+<title>MediVital · Klientenaufnahme v26.12.0 (offline)</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 (function(){
@@ -787,30 +787,50 @@ function extra1Block(){const box=el('div');
   {title:'Organisation der Versorgung',items:[['org_pd_vmgmt','durch Pflegedienst / Versorgungsmanagement'],['org_angehoerige','durch Angehörige']]},
   {title:'Verordnung häuslicher Krankenpflege liegt vor',items:[['verordnung_ja','ja'],['verordnung_nein','nein']]},
   {title:'Zuzahlungsbefreiung',items:[['zuzahlung_ja','ja'],['zuzahlung_nein','nein']]},
-  {title:'Entlastungsbetrag § 45b SGB XI',items:[['entlastung_ja','Leistung wird genutzt']],rest:{amt:'entlastung_restanspruch',nein:'entlastung_restanspruch_nein',ph:'z. B. 125,00 €'}},
-  {title:'Verhinderungspflege § 39 SGB XI',items:[['p39_ja','Leistung wird genutzt']],rest:{amt:'p39_restanspruch',nein:'p39_restanspruch_nein',ph:'z. B. 806,00 €'}},
+  {title:'Entlastungsbetrag § 45b SGB XI',nutzung:{prefix:'entlastung',amt:'entlastung_restanspruch',nein:'entlastung_restanspruch_nein',pdfJa:'entlastung_ja',ph:'z. B. 125,00 €'}},
+  {title:'Verhinderungspflege § 39 SGB XI',nutzung:{prefix:'p39',amt:'p39_restanspruch',nein:'p39_restanspruch_nein',pdfJa:'p39_ja',ph:'z. B. 806,00 €'}},
   {title:'Schriftverkehr bevorzugt per',items:[['schriftverkehr_post','Post'],['schriftverkehr_email','E-Mail']]},
   {title:'Sonstiges',items:[['sonst_informationen','Sonstige Informationen gewünscht'],['einladungen','Einladungen zu Veranstaltungen gewünscht']]}];
+ function renderNutzung(card,r){
+  const statusKey=r.prefix+'_status',anbKey=r.prefix+'_anbieter';
+  function syncPdf(){const st=state.text[statusKey]||'',anb=state.text[anbKey]||'';state.check[r.pdfJa]=((st==='wird'||st==='wurde')&&anb==='uns');}
+  const sWrap=el('div');sWrap.style.cssText='display:flex;flex-direction:column;gap:2px';
+  [['nein','Wird nicht genutzt'],['wird','Wird genutzt'],['wurde','Wurde genutzt']].forEach(([v,l])=>{
+   const lab=el('label','chk');const rb=el('input');rb.type='radio';rb.name='st_'+r.prefix;rb.checked=(state.text[statusKey]||'')===v;
+   rb.addEventListener('change',()=>{if(rb.checked){state.text[statusKey]=v;syncPdf();upd();}});
+   lab.appendChild(rb);lab.appendChild(el('span',null,l));sWrap.appendChild(lab);});
+  card.appendChild(sWrap);
+  const anbBox=el('div');anbBox.style.cssText='margin-top:7px';
+  const anbH=el('div',null,'genutzt durch:');anbH.style.cssText='font-size:12px;color:var(--muted);margin-bottom:2px';anbBox.appendChild(anbH);
+  [['uns','über uns (MediVital)'],['ander','über anderen Dienstleister']].forEach(([v,l])=>{
+   const lab=el('label','chk');const rb=el('input');rb.type='radio';rb.name='anb_'+r.prefix;rb.checked=(state.text[anbKey]||'')===v;
+   rb.addEventListener('change',()=>{if(rb.checked){state.text[anbKey]=v;syncPdf();}});
+   lab.appendChild(rb);lab.appendChild(el('span',null,l));anbBox.appendChild(lab);});
+  card.appendChild(anbBox);
+  const restBox=el('div');restBox.style.cssText='margin-top:7px';
+  const hint=el('div',null,'Restanspruch dieses Jahr – Betrag eintragen <b>oder</b> „kein Restanspruch“ ankreuzen.');
+  hint.style.cssText='font-size:12px;color:var(--muted);margin:2px 0 4px;line-height:1.3';restBox.appendChild(hint);
+  const amtLab=el('label','chk');amtLab.style.cursor='default';amtLab.appendChild(el('span',null,'Restanspruch:'));
+  const amt=el('input');amt.type='text';amt.placeholder=r.ph||'';amt.value=state.text[r.amt]||'';
+  amt.style.cssText='width:110px;padding:5px 8px;font-size:13px;margin-left:auto;';
+  amtLab.appendChild(amt);restBox.appendChild(amtLab);
+  const neinLab=el('label','chk');const nein=el('input');nein.type='checkbox';nein.checked=!!state.check[r.nein];
+  neinLab.appendChild(nein);neinLab.appendChild(el('span',null,'kein Restanspruch'));restBox.appendChild(neinLab);
+  const syncDisable=()=>{amt.disabled=nein.checked;amt.style.opacity=nein.checked?'.5':'1';};
+  amt.addEventListener('input',()=>{state.text[r.amt]=amt.value;if(amt.value.trim()&&nein.checked){nein.checked=false;state.check[r.nein]=false;syncDisable();}});
+  nein.addEventListener('change',()=>{state.check[r.nein]=nein.checked;if(nein.checked){amt.value='';state.text[r.amt]='';}syncDisable();});
+  syncDisable();card.appendChild(restBox);
+  function upd(){const genutzt=(state.text[statusKey]==='wird'||state.text[statusKey]==='wurde');anbBox.style.display=genutzt?'':'none';restBox.style.display=genutzt?'':'none';}
+  syncPdf();upd();
+ }
  const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start;';
  groups.forEach(g=>{
   const card=el('div','hn-kont');
   card.appendChild(el('div','hn-kont-head',g.title));
   if(g.sub){const s=el('div',null,g.sub);s.style.cssText='font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.3';card.appendChild(s);}
-  g.items.forEach(([k,l])=>{const lab=el('label','chk');const cb=el('input');cb.type='checkbox';cb.checked=!!state.check[k];
+  if(g.items)g.items.forEach(([k,l])=>{const lab=el('label','chk');const cb=el('input');cb.type='checkbox';cb.checked=!!state.check[k];
    cb.addEventListener('change',()=>state.check[k]=cb.checked);lab.appendChild(cb);lab.appendChild(el('span',null,l));card.appendChild(lab);});
-  if(g.rest){const r=g.rest;
-   const hint=el('div',null,'Restanspruch dieses Jahr – Betrag eintragen <b>oder</b> „kein Restanspruch“ ankreuzen.');
-   hint.style.cssText='font-size:12px;color:var(--muted);margin:6px 0 4px;line-height:1.3';card.appendChild(hint);
-   const amtLab=el('label','chk');amtLab.style.cursor='default';amtLab.appendChild(el('span',null,'Restanspruch:'));
-   const amt=el('input');amt.type='text';amt.placeholder=r.ph||'';amt.value=state.text[r.amt]||'';
-   amt.style.cssText='width:110px;padding:5px 8px;font-size:13px;margin-left:auto;';
-   amtLab.appendChild(amt);card.appendChild(amtLab);
-   const neinLab=el('label','chk');const nein=el('input');nein.type='checkbox';nein.checked=!!state.check[r.nein];
-   neinLab.appendChild(nein);neinLab.appendChild(el('span',null,'kein Restanspruch'));card.appendChild(neinLab);
-   const syncDisable=()=>{amt.disabled=nein.checked;amt.style.opacity=nein.checked?'.5':'1';};
-   amt.addEventListener('input',()=>{state.text[r.amt]=amt.value;if(amt.value.trim()&&nein.checked){nein.checked=false;state.check[r.nein]=false;syncDisable();}});
-   nein.addEventListener('change',()=>{state.check[r.nein]=nein.checked;if(nein.checked){amt.value='';state.text[r.amt]='';}syncDisable();});
-   syncDisable();}
+  if(g.nutzung)renderNutzung(card,g.nutzung);
   grid.appendChild(card);});
  box.appendChild(grid);
  box.appendChild(el('div','csub','Ergänzende Angaben'));
@@ -1574,6 +1594,8 @@ async function startWalk(){
  const order=state.szenario&&state.szenario!=='regulaer'
   ? CONFIG.docs.filter(d=>docEnabled(d.id)).map(d=>d.id)
   : profileOrder('medivital');
+ // Schlüsselprotokoll (Addon) steht nicht im medivital-Profil -> im regulären Durchgang ergänzen, damit es unterschrieben wird
+ if(docEnabled('hn_schlue')&&!order.includes('hn_schlue'))order.push('hn_schlue');
  if(!order.length){toast('Keine Dokumente zum Durchgehen');return;}
  walk.order=order;walk.i=0;
  document.getElementById('stepper').hidden=false;document.body.style.overflow='hidden';
@@ -2126,7 +2148,8 @@ async function buildHnSchlue(){
  const page=pdf.getPages()[0];const H=page.getSize().height;
  const helv=await pdf.embedFont(StandardFonts.Helvetica);
  const draw=(txt,x,base,size)=>{ if(txt!==undefined&&txt!==null&&String(txt)!=='') page.drawText(String(txt),{x:x,y:H-base,size:size||10.5,font:helv}); };
- const X=(on,base)=>{ if(on) page.drawText('X',{x:164,y:H-base,size:11,font:helv}); };
+ // Anzahl je Schlüsselart zeichnen (Fallback: altes Häkchen-X, falls nur Checkbox gesetzt war)
+ const drawAnz=(val,checked,base)=>{const s=(val!==undefined&&val!==null&&String(val).trim()!=='')?String(val).trim():(checked?'X':'');if(s)page.drawText(s,{x:164,y:H-base,size:11,font:helv});};
  // Name in Nachname/Vorname aufteilen: "Nachname, Vorname" (Komma) ODER "Nachname Vorname" (Leerzeichen, gemäß Feld-Label "Name, Vorname")
  const _nm=(t.pers_name_vorname||'').trim();let nach='',vor='';
  if(_nm.includes(',')){const p=_nm.split(',');nach=p[0].trim();vor=p.slice(1).join(',').trim();}
@@ -2137,15 +2160,15 @@ async function buildHnSchlue(){
  draw(nach, 168, 193.5);
  draw(t.pers_strasse||'', 168, 211.5);
  draw(t.pers_plz_ort||'', 168, 229.5);
- X(!!c.hn_schl_ueb_haustuer, 260);
- X(!!c.hn_schl_ueb_wohnung, 278);
- X(!!c.hn_schl_ueb_sonstige, 296);
+ drawAnz(t.hn_schl_ueb_haustuer_anz, c.hn_schl_ueb_haustuer, 260);
+ drawAnz(t.hn_schl_ueb_wohnung_anz, c.hn_schl_ueb_wohnung, 278);
+ drawAnz(t.hn_schl_ueb_sonstige_anz, c.hn_schl_ueb_sonstige, 296);
  draw(t.hn_schl_ueb_sonstige_text||'', 256, 294.5);
  // ---- Rückgabe (optional) ----
  draw(t.hn_schl_rueck_am||'', 168, 605.5);
- X(!!c.hn_schl_rueck_haustuer, 636);
- X(!!c.hn_schl_rueck_wohnung, 654);
- X(!!c.hn_schl_rueck_sonstige, 672);
+ drawAnz(t.hn_schl_rueck_haustuer_anz, c.hn_schl_rueck_haustuer, 636);
+ drawAnz(t.hn_schl_rueck_wohnung_anz, c.hn_schl_rueck_wohnung, 654);
+ drawAnz(t.hn_schl_rueck_sonstige_anz, c.hn_schl_rueck_sonstige, 672);
  draw(t.hn_schl_rueck_sonstige_text||'', 256, 671.5);
  // ---- Datum auf den Übergabe-Unterschriftszeilen ----
  const heute=fmtDate();
@@ -2208,11 +2231,12 @@ function schluesselBlock(){
  const r1=document.createElement('div');r1.className='row';box.appendChild(r1);
  r1.appendChild(tf('Übergabe am','hn_schl_ueb_am',fmtDate()));
  r1.appendChild(tf('Sonstige Schlüssel (Bezeichnung)','hn_schl_ueb_sonstige_text',''));
- box.appendChild(checks('Übergebene Schlüssel',[['hn_schl_ueb_haustuer','Haustürschlüssel'],['hn_schl_ueb_wohnung','Wohnungsschlüssel'],['hn_schl_ueb_sonstige','Sonstige']]));
+ function anzGrid(title,items){const wrap=document.createElement('div');wrap.style.cssText='margin-top:12px;';const h=document.createElement('div');h.className='csub';h.textContent=title;wrap.appendChild(h);const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:8px 18px;';items.forEach(([key,label])=>{const f=document.createElement('div');f.style.cssText='display:flex;align-items:center;gap:8px';const i=document.createElement('input');i.type='number';i.min='0';i.inputMode='numeric';i.placeholder='0';i.style.cssText='width:58px;padding:5px 8px;border-radius:8px';i.value=state.text[key]||'';i.addEventListener('input',()=>{state.text[key]=i.value;});const l=document.createElement('label');l.textContent=label;l.style.cssText='font-size:13.5px';f.appendChild(i);f.appendChild(l);grid.appendChild(f);});wrap.appendChild(grid);return wrap;}
+ box.appendChild(anzGrid('Übergebene Schlüssel – Anzahl je Art',[['hn_schl_ueb_haustuer_anz','Haustürschlüssel'],['hn_schl_ueb_wohnung_anz','Wohnungsschlüssel'],['hn_schl_ueb_sonstige_anz','Sonstige']]));
  const r2=document.createElement('div');r2.className='row';box.appendChild(r2);
  r2.appendChild(tf('Rückgabe am (optional)','hn_schl_rueck_am',''));
  r2.appendChild(tf('Sonstige Schlüssel (Bezeichnung)','hn_schl_rueck_sonstige_text',''));
- box.appendChild(checks('Zurückgegebene Schlüssel (optional)',[['hn_schl_rueck_haustuer','Haustürschlüssel'],['hn_schl_rueck_wohnung','Wohnungsschlüssel'],['hn_schl_rueck_sonstige','Sonstige']]));
+ box.appendChild(anzGrid('Zurückgegebene Schlüssel – Anzahl je Art (optional)',[['hn_schl_rueck_haustuer_anz','Haustürschlüssel'],['hn_schl_rueck_wohnung_anz','Wohnungsschlüssel'],['hn_schl_rueck_sonstige_anz','Sonstige']]));
  return box;
 }
 function hausnotrufBlock(){

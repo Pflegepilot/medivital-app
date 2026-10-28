@@ -605,20 +605,23 @@
      Über "Was ist neu?" in der Fußzeile kann man ihn jederzeit erneut öffnen.
      ===================================================================== */
   const UPDATE_INFO = {
-    version: "2026-09-03",
+    version: "2026-10-28",
     maxTageSichtbar: 21,
     title: "Was ist neu?",
     intro: "Änderungen je Version – zum Aufklappen. Die neueste ist offen, ältere bei Bedarf antippen.",
     // Releases: neueste zuerst; nur das erste ist offen (offen:true). Pro Release Untergruppen je Bereich
     // (Sozialstation 🏠 / Tagespflege ☀️ / Hausnotruf 🆘) – jeweils nur, wenn es dort etwas Neues gibt.
     releases: [
-      { titel:"03.09.2026", offen:true, gruppen:[
+      { titel:"28.10.2026", offen:true, gruppen:[
         { area:"Sozialstation", icon:"🏠", items:[
           "Neu: „Übergabe-Notiz“ – erzeugt am Ende der Aufnahme automatisch einen fertigen Kurzbericht fürs Übergabebuch (Fließtext oder Stichpunkte, mit Anrede, frei bearbeitbar, ein Klick zum Kopieren). Läuft komplett offline und liegt zusätzlich als Textdatei im Download bei (MediVital-Ordner).",
           "„Unterlagen vorbereiten“ ist jetzt immer aktiv. Fehlen noch Unterschriften, erscheint ein Hinweis mit den offenen Dokumenten und ein Knopf „Ohne Unterschrift fortfahren“, um bewusst ohne sie fortzufahren (gilt auch fürs Hausnotruf-Setup).",
           "Aufnahmeblatt „weitere Angaben“ klarer gegliedert: „Leistungen beantragt“ steht jetzt vor „Antrag gestellt durch“ (beide mit kurzer Erklärung). Bei Verhinderungspflege & Entlastungsbetrag schließen sich Restanspruch-Betrag und „kein Restanspruch“ gegenseitig aus – kein Widerspruch mehr.",
           "Klientenmappe: Das Schlüsselprotokoll ist jetzt auch in der Klienten-Gesamtdatei enthalten (vorher nur in den MediVital-Unterlagen), sofern im Assistenten aktiviert.",
           "Schlüsselprotokoll: Vor- und Nachname werden jetzt korrekt getrennt eingetragen – auch wenn der Name ohne Komma erfasst wurde (vorher stand alles im Feld Nachname).",
+          "Schlüsselprotokoll wird jetzt auch im Unterschriften-Durchgang abgefragt und unterschrieben (vorher wurde es übersprungen).",
+          "Schlüsselprotokoll: Anzahl der übergebenen und zurückgegebenen Schlüssel je Art (Haustür/Wohnung/Sonstige) kann jetzt eingetragen werden.",
+          "Aufnahmeblatt 4b: Bei Verhinderungspflege & Entlastungsbetrag jetzt eindeutig – „wird genutzt“ / „wurde genutzt“ / „wird nicht genutzt“, dazu „über uns (MediVital)“ oder „über anderen Dienstleister“. Der Restanspruch-Betrag erscheint nur, wenn die Leistung genutzt wird oder wurde.",
           "Fertige Unterlagen werden jetzt als ganz normale Datei heruntergeladen – kein Umweg mehr über das Teilen-/E-Mail-Menü auf dem iPad.",
           "Startseite: die Kacheln heißen jetzt „Sozialstation-Bereich öffnen“ bzw. „Tagespflege-Bereich öffnen“.",
           "Hausnotruf-Setup ist kein Prototyp mehr – die Kennzeichnung ist entfernt.",
@@ -627,7 +630,8 @@
         { area:"Tagespflege", icon:"☀️", items:[
           "Alle PDFs werden jetzt als ganz normale Datei heruntergeladen – kein Teilen-/E-Mail-Menü mehr.",
           "Seitenleiste aufgeräumt: „Entwurf sichern/laden“ und „Protokoll anzeigen“ entfernt.",
-          "Startauswahl mit „Zurück zur Startseite“; Stammblatt-Vorschau nach dem Hochladen."
+          "Startauswahl mit „Zurück zur Startseite“; Stammblatt-Vorschau nach dem Hochladen.",
+          "Eingabemasken entschlackt: im Vertrag entfällt „Weitere von der Einrichtung gestellte Wäsche“; im Stammblatt entfallen die Fax-Felder (Hausarzt & Kostenträger), „Ambulante Therapie“ sowie die Abschnitte „Leistungen SGB V“ und „Leistungen SGB XI“."
         ]}
       ]},
       { titel:"30.08.2026", gruppen:[
