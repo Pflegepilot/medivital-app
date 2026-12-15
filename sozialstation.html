@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MediVital · Klientenaufnahme v26.12.0 (offline)</title>
+<title>MediVital · Klientenaufnahme v26.13.0 (offline)</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 (function(){
@@ -1843,6 +1843,11 @@ function beratungsBlock(){
  const r1=document.createElement('div');r1.className='row';
  r1.appendChild(ti('Datum des Besuchs','bv_datum',''));r1.querySelector('input').value=state.text.bv_datum;
  r1.appendChild(ti('Uhrzeit von','bv_beginn','z. B. 10:00'));r1.appendChild(ti('Uhrzeit bis','bv_ende','z. B. 10:45'));box.appendChild(r1);
+ // Versichertennummer + Unterschriftsort: im Szenario „Beratung" ist Abschnitt 2 (Versicherung, Ort) ausgeblendet
+ const r1b=document.createElement('div');r1b.className='row';
+ if(state.szenario==='beratung')r1b.appendChild(ti('Pflegeversichertennummer','abr_versicherungsnr','z. B. A123456789'));
+ r1b.appendChild(ti('Ort (Unterschrift)','bv_ort','leer = Wohnort des Klienten'));
+ box.appendChild(r1b);
  box.appendChild(chk('Beratung per Videokonferenz durchgeführt','bv_videokonferenz'));
  // --- Ziffer 1 & 2 ---
  csub('Ziffer 1 – Einschätzung aus Sicht der pflegebedürftigen Person / Pflegeperson');
@@ -2359,7 +2364,7 @@ function hausnotrufBlock(){
 })();
 
 async function buildBV(){
- const {PDFDocument,StandardFonts}=PDFLib;
+ const {PDFDocument,StandardFonts,rgb}=PDFLib;
  const pdf=await PDFDocument.load(b64ToBytes(BV_B64));
  const form=pdf.getForm();const helv=await pdf.embedFont(StandardFonts.Helvetica);
  const {PDFName}=PDFLib;
@@ -2369,7 +2374,15 @@ async function buildBV(){
  const plzort=(t.pers_plz_ort||'').trim();const pm=plzort.match(/^(\d{5})\s*(.*)$/);
  const plz=pm?pm[1]:'';const ort=pm?pm[2]:plzort;
  const today=fmtDate();
- const ortDatum=(t.ort||'Bad Birnbach')+', '+(t.bv_datum||today);
+ // Unterschriftsort: eigenes Feld „Ort (Unterschrift)", sonst Wohnort des Klienten (Besuch findet dort statt)
+ const ortDatum=((t.bv_ort||'').trim()||ort||t.ort||'Bad Birnbach')+', '+(t.bv_datum||today);
+ // Kästchenfelder exakt auf das gedruckte Raster legen: In der amtlichen Vorlage ist das Feldrechteck breiter/verschoben
+ // als die Kästchen -> Zeichen sassen seitlich versetzt. Werte = erster/letzter gedruckter Trennstrich (x, mit PyMuPDF vermessen,
+ // Anzahl Kästchen = MaxLen je Feld geprüft). Felder bleiben ausfüllbar.
+ const COMB_X={'Pflegeversichertennummer':[64.44,314.19],'Name':[64.34,512.19],'Vorname':[64.34,512.19],'Geburtsdatum':[64.44,189.28],
+  'Straße':[64.39,512.24],'PLZ':[64.39,141.52],'Ort':[162.82,517.95],'Datum':[297.56,422.49],'Beginn':[137.32,197.65],'Ende':[241.06,301.42],
+  'IK':[303.6,474.84],'Name1':[72.17,552.23],'Name2':[72.17,552.18],'Straße_2':[72.17,461.03],'PLZ_2':[70.8,152.09],'Ort_2':[159.02,552.84],'Nummer':[473.05,552.29]};
+ Object.entries(COMB_X).forEach(([n,[x0,x1]])=>{try{form.getTextField(n).acroField.getWidgets().forEach(w=>{const r=w.getRectangle();w.setRectangle({x:x0,y:r.y,width:x1-x0,height:r.height});});}catch(e){}});
  const setTx=(name,val,multi)=>{try{const f=form.getTextField(name);if(multi){try{f.enableMultiline();}catch(e){}try{f.setFontSize(10);}catch(e){}}
   let s=String(val||'');
   // Comb-/MaxLength-Felder (Datum DDMMYYYY, Uhrzeit HHMM, IK) fassen keine Trennzeichen – ggf. strippen und kürzen
@@ -2388,10 +2401,30 @@ async function buildBV(){
  setTx('Datum',t.bv_datum||today);         // „… wurde am"
  setTx('Beginn',t.bv_beginn);               // „in der Zeit von"
  setTx('Ende',t.bv_ende);                   // „bis"
- setTx('Betreuungssituation Sicht Pflegebedürftiger',t.bv_sicht_pb,true);   // Ziffer 1
- setTx('Betreuungssituation Sicht Beratungsperson',t.bv_sicht_bp,true);     // Ziffer 2
- setTx('Begründung Sicherstellung Betreuungssituation',t.bv_begruendung,true); // Ziffer 3 „weil"
- setTx('Erläuterung weitere Maßnahmen',t.bv_empfehlungen,true);             // Ziffer 4
+ // Ziffer 1–4: Freitext direkt auf die gedruckten Linien schreiben (der Zeilenabstand des Formularfelds passte nicht
+ // zum 12,75-pt-Linienraster -> Linien liefen durch den Text). Linien-y (von oben) vermessen; Schrift schrumpft
+ // bei langem Text bis 6,5 pt. Gefülltes Feld wird geleert + gesperrt (sonst doppelt), leeres bleibt handschriftlich/digital ausfüllbar.
+ const LINIEN={
+  'Betreuungssituation Sicht Pflegebedürftiger':{s:0,x0:73,x1:525,y:[569.7,582.4,595.1,607.9,620.7]},
+  'Betreuungssituation Sicht Beratungsperson':{s:0,x0:73,x1:525,y:[668.6,681.4,694.2,706.9,719.6]},
+  'Begründung Sicherstellung Betreuungssituation':{s:1,x0:72,x1:523,y:[145.8,158.5,171.3,184.0,196.8]},
+  'Erläuterung weitere Maßnahmen':{s:1,x0:71,x1:523,y:[436.1,448.8,461.7,474.4,487.1,499.8,512.7,525.4]}};
+ const umbrechen=(txt,size,maxW)=>{const out=[];txt.replace(/\r/g,'').split('\n').forEach(abs=>{let z='';
+  abs.split(/\s+/).filter(Boolean).forEach(w=>{const tz=z?z+' '+w:w;if(helv.widthOfTextAtSize(tz,size)<=maxW){z=tz;return;}
+   if(z)out.push(z);z=w;while(helv.widthOfTextAtSize(z,size)>maxW){let k=z.length;while(k>1&&helv.widthOfTextAtSize(z.slice(0,k),size)>maxW)k--;out.push(z.slice(0,k));z=z.slice(k);}});
+  if(z)out.push(z);});return out;};
+ const aufLinien=(name,txt)=>{const L=LINIEN[name];txt=String(txt||'').trim();if(!txt)return;
+  let size=10,z=umbrechen(txt,size,L.x1-L.x0);while(z.length>L.y.length&&size>6.5){size-=0.5;z=umbrechen(txt,size,L.x1-L.x0);}
+  if(z.length>L.y.length){z=z.slice(0,L.y.length);z[z.length-1]+=' …';console.warn('BV: Text zu lang für',name);}
+  const pg=pdf.getPages()[L.s],H=pg.getHeight();
+  z.forEach((zeile,i)=>pg.drawText(zeile,{x:L.x0,y:H-L.y[i]+2.2,size,font:helv,color:rgb(0,0,0)}));
+  // Feld NICHT entfernen (Feld=Widget-Objekt; pdf-lib removeField hinterlässt sonst einen toten Verweis -> save() bricht ab):
+  // leer + schreibgeschützt lassen, damit der gezeichnete Text nicht doppelt/überschrieben wird
+  try{const f=form.getTextField(name);f.acroField.getWidgets().forEach(w=>{try{w.dict.delete(PDFName.of('AP'));}catch(e){}});f.setText('');f.enableReadOnly();}catch(e){}};
+ aufLinien('Betreuungssituation Sicht Pflegebedürftiger',t.bv_sicht_pb);     // Ziffer 1
+ aufLinien('Betreuungssituation Sicht Beratungsperson',t.bv_sicht_bp);       // Ziffer 2
+ aufLinien('Begründung Sicherstellung Betreuungssituation',t.bv_begruendung); // Ziffer 3 „weil"
+ aufLinien('Erläuterung weitere Maßnahmen',t.bv_empfehlungen);               // Ziffer 4
  setTx('Name1',t.abr_kostentraeger);        // Anschrift Pflegekasse – Name
  setTx('IK','460 920 935');                 // IK MediVital (Beratungsperson/Pflegedienst)
  setTx('Ort Datum',ortDatum);               // Unterschriftszeile Klient
@@ -2426,12 +2459,15 @@ async function buildBV(){
  consent(['Zustimmung Übermittlung Ergebnis Beratung','Ich stimme der Verarbeitung der übermittelten Ergebnisse des Beratungsbesuches zur'],!!c.bv_einw_ergebnis);
  try{form.updateFieldAppearances(helv);}catch(e){}
  // ----- Unterschriften (Seite 4) -----
- const p4=pdf.getPages()[3];
+ // Beide Unterschriften mit gleicher Maximalgröße (200 × 38 pt), unten bündig auf der jeweiligen Linie (y = Linie von oben)
+ const p4=pdf.getPages()[3],H4=p4.getHeight();
+ const sigAufLinie=async(dataUrl,x,linieY)=>{const img=await pdf.embedPng(dataUrl);const sc=Math.min(200/img.width,38/img.height);
+  p4.drawImage(img,{x,y:H4-linieY+1.5,width:img.width*sc,height:img.height*sc});};
  const sigKlient=state.sigs&&state.sigs['bv_nachweis_klient'];
- if(sigKlient){try{const img=await pdf.embedPng(sigKlient);const ar=img.width/img.height;let w=150,h=w/ar;if(h>26){h=26;w=h*ar;}p4.drawImage(img,{x:310,y:611,width:w,height:h});}catch(e){console.error('bv sig klient',e);}}
+ if(sigKlient){try{await sigAufLinie(sigKlient,310,233.6);}catch(e){console.error('bv sig klient',e);}}
  const sigMV=state.sigs&&state.sigs['bv_nachweis_mv'];
- if(sigMV){try{const img=await pdf.embedPng(sigMV);const ar=img.width/img.height;let w=150,h=w/ar;if(h>24){h=24;w=h*ar;}p4.drawImage(img,{x:70,y:418,width:w,height:h});
-  if(c.bv_videokonferenz){const img2=await pdf.embedPng(sigMV);let w2=150,h2=w2/ar;if(h2>24){h2=24;w2=h2*ar;}p4.drawImage(img2,{x:75,y:543,width:w2,height:h2});}}catch(e){console.error('bv sig mv',e);}}
+ if(sigMV){try{await sigAufLinie(sigMV,72,422.3);                        // Stempel und Unterschrift der Beratungsperson
+  if(c.bv_videokonferenz)await sigAufLinie(sigMV,74,301.1);}catch(e){console.error('bv sig mv',e);}}   // nur bei Videokonferenz
  return pdf;
 }
 document.getElementById('startWalk').addEventListener('click',startWalk);
